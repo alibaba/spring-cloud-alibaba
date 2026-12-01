@@ -46,7 +46,7 @@
         <mybatis.version>4.0.1</mybatis.version>
         <log4j-core.version>2.25.1</log4j-core.version>
         <slf4j-api.version>2.0.17</slf4j-api.version>
-        <fastjson.version>2.0.58</fastjson.version>
+        <fastjson.version>2.0.66</fastjson.version>
         <log4j-slf4j2-impl.version>2.25.1</log4j-slf4j2-impl.version>
         <guava.version>33.4.8-jre</guava.version>
         <lombok.version>1.18.38</lombok.version>
