@@ -24,13 +24,11 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 
-import com.alibaba.cloud.nacos.utils.StringUtils;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.boot.env.PropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.Resource;
-import org.springframework.util.Assert;
 
 /**
  * Nacos-specific loader, If need to support other methods of parsing,you need to do the
@@ -96,10 +94,14 @@ public abstract class AbstractPropertySourceLoader implements PropertySourceLoad
 	protected abstract List<PropertySource<?>> doLoad(String name, Resource resource)
 			throws IOException;
 
+	/**
+	 * Flatten objects and collections into property paths.
+	 * @param result the flattened properties
+	 * @param dataMap the values to flatten
+	 * @param parentKey the parent path, or null or empty for the root
+	 */
 	protected void flattenedMap(Map<String, Object> result, Map<String, Object> dataMap,
 			@Nullable String parentKey) {
-
-		Assert.state(org.springframework.util.StringUtils.hasText(parentKey), "parentKey must not be empty");
 
 		if (dataMap == null || dataMap.isEmpty()) {
 			return;
@@ -109,7 +111,7 @@ public abstract class AbstractPropertySourceLoader implements PropertySourceLoad
 			String key = entry.getKey();
 			Object value = entry.getValue();
 
-			String fullKey = StringUtils.isEmpty(parentKey) ? key : key.startsWith("[")
+			String fullKey = (parentKey == null || parentKey.isEmpty()) ? key : key.startsWith("[")
 					? parentKey.concat(key) : parentKey.concat(DOT).concat(key);
 
 			if (value instanceof Map map) {
