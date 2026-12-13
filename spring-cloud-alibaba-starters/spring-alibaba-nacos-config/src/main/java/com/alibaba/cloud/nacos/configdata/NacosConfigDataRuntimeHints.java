@@ -39,6 +39,12 @@ public class NacosConfigDataRuntimeHints implements RuntimeHintsRegistrar {
 					MemberCategory.INVOKE_PUBLIC_METHODS, MemberCategory.INVOKE_DECLARED_METHODS,
 					MemberCategory.ACCESS_DECLARED_FIELDS);
 		}
+		// Register NacosConfigProperties.Config class hints for native image property binding
+		hints.reflection().registerType(NacosConfigProperties.Config.class,
+				MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+				MemberCategory.INVOKE_PUBLIC_METHODS,
+				MemberCategory.INVOKE_DECLARED_METHODS,
+				MemberCategory.ACCESS_DECLARED_FIELDS);
 
 		hints.resources().registerPattern("META-INF/services/" + NacosPropertiesPrefixProvider.class.getName());
 		ServiceLoader.load(NacosPropertiesPrefixProvider.class, classLoader).stream()
