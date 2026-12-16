@@ -36,6 +36,19 @@ public final class RocketMQUtils {
 	private RocketMQUtils() {
 	}
 
+	/**
+	 * Fill missing RocketMQ client settings from binder-level configuration.
+	 *
+	 * <p>Non-empty values on {@code mqProperties} take precedence. The supplied object is
+	 * mutated and returned. NameServer addresses are normalized from commas to semicolons;
+	 * if binder configuration or {@code mqProperties} is {@code null}, no normalization is
+	 * performed and {@code mqProperties} is returned unchanged.
+	 *
+	 * @param binderConfigurationProperties binder-level defaults, may be {@code null}
+	 * @param mqProperties client-specific properties, may be {@code null}
+	 * @param <T> RocketMQ properties type
+	 * @return the supplied properties object, or {@code null} when it is {@code null}
+	 */
 	public static <T extends RocketMQCommonProperties> T mergeRocketMQProperties(
 			RocketMQBinderConfigurationProperties binderConfigurationProperties,
 			T mqProperties) {
