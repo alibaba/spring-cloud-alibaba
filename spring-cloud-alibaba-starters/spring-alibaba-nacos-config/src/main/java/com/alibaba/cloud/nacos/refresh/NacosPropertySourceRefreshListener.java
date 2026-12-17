@@ -105,7 +105,10 @@ public class NacosPropertySourceRefreshListener implements BeanPostProcessor, Sm
 				MutablePropertySources target = environment.getPropertySources();
 				PropertySource<?> prevpropertySource = target.get(sourceName);
 				if (prevpropertySource instanceof NacosPropertySource) {
-					NacosPropertySource newProperSource = nacosPropertySourceBuilder.build(event.getDataId(), event.getGroup(), "properties", ((NacosPropertySource) prevpropertySource).isRefreshable());
+					NacosPropertySource prev = (NacosPropertySource) prevpropertySource;
+					String fileExtension = prev.getSuffix() != null ? prev.getSuffix() : "properties";
+					NacosPropertySource newProperSource = nacosPropertySourceBuilder.build(event.getDataId(),
+							event.getGroup(), fileExtension, prev.isRefreshable());
 					target.replace(sourceName, newProperSource);
 					log.info("Replace Nacos Property Source : " + sourceName);
 
