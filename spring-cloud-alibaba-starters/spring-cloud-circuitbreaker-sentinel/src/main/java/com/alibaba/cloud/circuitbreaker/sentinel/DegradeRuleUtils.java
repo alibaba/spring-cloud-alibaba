@@ -39,6 +39,7 @@ final class DegradeRuleUtils {
 		copy.setMinRequestAmount(source.getMinRequestAmount());
 		copy.setSlowRatioThreshold(source.getSlowRatioThreshold());
 		copy.setStatIntervalMs(source.getStatIntervalMs());
+		copy.setRegex(source.isRegex());
 		return copy;
 	}
 
