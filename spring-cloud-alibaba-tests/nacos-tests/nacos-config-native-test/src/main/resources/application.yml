@@ -1,0 +1,6 @@
+spring:
+  cloud:
+    nacos:
+      config:
+        enabled: false
+        group: TEST_GROUP
