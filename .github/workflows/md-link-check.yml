@@ -10,12 +10,12 @@ on:
     # branches: [master, 'release/**']
     paths:
       - '**/*.md'
-      - '**/link-check.yml'
+      - '.github/workflows/md-link-check.yml'
   pull_request:
     branches: [2023.x, 2025.0.x, 2025.1.x, 2026.0.x, "release/**"]
     paths:
       - '**/*.md'
-      - '**/link-check.yml'
+      - '.github/workflows/md-link-check.yml'
 
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
       - name: Setup python
         uses: actions/setup-python@v6
         with:
-          python-version: '3.9'
+          python-version: '3.12'
 
       - name: Link check (critical, all files)
         run: |
