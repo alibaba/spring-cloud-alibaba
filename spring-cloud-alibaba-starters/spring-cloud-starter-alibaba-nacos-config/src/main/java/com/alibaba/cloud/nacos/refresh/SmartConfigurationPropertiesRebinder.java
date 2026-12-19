@@ -17,12 +17,7 @@
 package com.alibaba.cloud.nacos.refresh;
 
 import java.lang.reflect.Field;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -32,7 +27,6 @@ import org.springframework.cloud.context.environment.EnvironmentChangeEvent;
 import org.springframework.cloud.context.properties.ConfigurationPropertiesBeans;
 import org.springframework.cloud.context.properties.ConfigurationPropertiesRebinder;
 import org.springframework.context.ApplicationContext;
-import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.util.ReflectionUtils;
 
 /**
@@ -53,7 +47,7 @@ import org.springframework.util.ReflectionUtils;
 public class SmartConfigurationPropertiesRebinder
 		extends ConfigurationPropertiesRebinder {
 
-	private Map<String, ConfigurationPropertiesBean> beanMap;
+	private final Map<String, ConfigurationPropertiesBean> beanMap;
 
 	private @Nullable ApplicationContext applicationContext;
 
@@ -61,19 +55,7 @@ public class SmartConfigurationPropertiesRebinder
 
 	public SmartConfigurationPropertiesRebinder(ConfigurationPropertiesBeans beans) {
 		super(beans);
-		fillBeanMap(beans);
-	}
-
-	@SuppressWarnings("unchecked")
-	private void fillBeanMap(ConfigurationPropertiesBeans beans) {
-		this.beanMap = new HashMap<>();
-		Field field = ReflectionUtils.findField(beans.getClass(), "beans");
-		if (field != null) {
-			field.setAccessible(true);
-			this.beanMap.putAll((Map<String, ConfigurationPropertiesBean>) Optional
-					.ofNullable(ReflectionUtils.getField(field, beans))
-					.orElse(Collections.emptyMap()));
-		}
+		this.beanMap = getBeanMap(beans);
 	}
 
 	@Override
@@ -101,16 +83,36 @@ public class SmartConfigurationPropertiesRebinder
 		}
 	}
 
+	@SuppressWarnings("unchecked")
+	private static Map<String, ConfigurationPropertiesBean> getBeanMap(
+			ConfigurationPropertiesBeans beans) {
+		Field field = ReflectionUtils.findField(beans.getClass(), "beans");
+		if (field != null) {
+			ReflectionUtils.makeAccessible(field);
+			if (ReflectionUtils.getField(field, beans) instanceof Map<?, ?> registry) {
+				return (Map<String, ConfigurationPropertiesBean>) registry;
+			}
+		}
+		return Map.of();
+	}
+
 	private void rebindSpecificBean(EnvironmentChangeEvent event) {
-		Set<String> refreshedSet = new HashSet<>();
-		beanMap.forEach((name, bean) -> event.getKeys().forEach(changeKey -> {
-			Object annotationValue = AnnotationUtils.getValue(bean.getAnnotation());
-			String prefix = annotationValue != null ? annotationValue.toString() : "";
-			// prevent multiple refresh one ConfigurationPropertiesBean.
-			if (changeKey.startsWith(prefix) && refreshedSet.add(name)) {
+		// Snapshot registered beans before rebinding can initialize other lazy beans.
+		Map.copyOf(this.beanMap).forEach((name, bean) -> {
+			String prefix = bean.getAnnotation().prefix();
+			if (event.getKeys().stream().anyMatch(key -> matchesPrefix(key, prefix))) {
 				rebind(name);
 			}
-		}));
+		});
+	}
+
+	private static boolean matchesPrefix(String key, String prefix) {
+		if (!key.startsWith(prefix)) {
+			return false;
+		}
+		int length = prefix.length();
+		return length == 0 || key.length() == length || key.charAt(length) == '.'
+				|| key.charAt(length) == '[';
 	}
 
 }
