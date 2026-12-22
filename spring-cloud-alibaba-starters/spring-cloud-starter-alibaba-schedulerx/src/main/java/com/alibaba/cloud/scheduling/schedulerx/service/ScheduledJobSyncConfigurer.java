@@ -20,6 +20,7 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.alibaba.cloud.scheduling.schedulerx.JobProperty;
 import com.alibaba.cloud.scheduling.schedulerx.SchedulerxProperties;
@@ -35,6 +36,7 @@ import com.alibaba.schedulerx.worker.domain.SpringScheduleProfile;
 import com.alibaba.schedulerx.worker.log.LogFactory;
 import com.alibaba.schedulerx.worker.log.Logger;
 import com.alibaba.schedulerx.worker.processor.springscheduling.SchedulerxJobRegister;
+import com.alibaba.schedulerx.worker.util.JobProcessorUtil;
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.aop.framework.AopProxyUtils;
@@ -59,6 +61,9 @@ import org.springframework.util.CollectionUtils;
 public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 
 	private static final Logger logger = LogFactory.getLogger(ScheduledJobSyncConfigurer.class);
+
+	private static final Pattern DAY_OF_WEEK_NAMES = Pattern.compile(
+			"(?i)(MON|TUE|WED|THU|FRI|SAT|SUN)([-,](MON|TUE|WED|THU|FRI|SAT|SUN))*");
 
 	@Autowired
 	private JobSyncService jobSyncService;
@@ -90,7 +95,7 @@ public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 
 		if (task != null && task instanceof CronTask) {
 			String expression = ((CronTask) task).getExpression();
-			jobProperty.setCron(expression);
+			jobProperty.setCron(toSchedulerxCron(expression));
 		}
 
 		if (task != null && task instanceof IntervalTask) {
@@ -140,6 +145,31 @@ public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 		return jobProperty;
 	}
 
+	/**
+	 * Spring cron expressions may use {@code *} in both the day-of-month and the
+	 * day-of-week field, but the Quartz-style cron expressions used for SchedulerX jobs
+	 * need {@code ?} in one of them. Only rewrites a day field when the schedule stays
+	 * exactly the same.
+	 * @param expression Spring cron expression
+	 * @return cron expression for SchedulerX
+	 */
+	private static String toSchedulerxCron(String expression) {
+		String[] fields = expression.trim().split("\\s+");
+		if (fields.length != 6) {
+			return expression;
+		}
+		if ("*".equals(fields[5]) && !"?".equals(fields[3])) {
+			fields[5] = "?";
+		}
+		else if ("*".equals(fields[3]) && DAY_OF_WEEK_NAMES.matcher(fields[5]).matches()) {
+			fields[3] = "?";
+		}
+		else {
+			return expression;
+		}
+		return String.join(" ", fields);
+	}
+
 	@Override
 	public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
 		logger.info("spring scheduled job is not empty, start to sync jobs...");
@@ -147,8 +177,9 @@ public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 			Map<String, JobProperty> jobs = new HashMap<>();
 			if (!CollectionUtils.isEmpty(taskRegistrar.getCronTaskList())) {
 				for (CronTask cronTask : taskRegistrar.getCronTaskList()) {
-					if (cronTask.getRunnable() instanceof ScheduledMethodRunnable) {
-						ScheduledMethodRunnable runnable = (ScheduledMethodRunnable) cronTask.getRunnable();
+					// Spring Framework 6.2+ wraps the task runnable, so unwrap it instead of an instanceof check
+					ScheduledMethodRunnable runnable = JobProcessorUtil.getScheduledMethodRunnable(cronTask);
+					if (runnable != null) {
 						JobProperty jobProperty = convertToJobProperty(cronTask, runnable.getTarget(), runnable.getMethod());
 						jobs.put(jobProperty.getJobName(), jobProperty);
 					}
@@ -156,8 +187,8 @@ public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 			}
 			if (!CollectionUtils.isEmpty(taskRegistrar.getFixedDelayTaskList())) {
 				for (IntervalTask intervalTask : taskRegistrar.getFixedDelayTaskList()) {
-					if (intervalTask.getRunnable() instanceof ScheduledMethodRunnable) {
-						ScheduledMethodRunnable runnable = (ScheduledMethodRunnable) intervalTask.getRunnable();
+					ScheduledMethodRunnable runnable = JobProcessorUtil.getScheduledMethodRunnable(intervalTask);
+					if (runnable != null) {
 						JobProperty jobProperty = convertToJobProperty(intervalTask, runnable.getTarget(), runnable.getMethod());
 						jobs.put(jobProperty.getJobName(), jobProperty);
 					}
@@ -165,8 +196,8 @@ public class ScheduledJobSyncConfigurer implements SchedulingConfigurer {
 			}
 			if (!CollectionUtils.isEmpty(taskRegistrar.getFixedRateTaskList())) {
 				for (IntervalTask intervalTask : taskRegistrar.getFixedRateTaskList()) {
-					if (intervalTask.getRunnable() instanceof ScheduledMethodRunnable) {
-						ScheduledMethodRunnable runnable = (ScheduledMethodRunnable) intervalTask.getRunnable();
+					ScheduledMethodRunnable runnable = JobProcessorUtil.getScheduledMethodRunnable(intervalTask);
+					if (runnable != null) {
 						JobProperty jobProperty = convertToJobProperty(intervalTask, runnable.getTarget(), runnable.getMethod());
 						jobs.put(jobProperty.getJobName(), jobProperty);
 					}
