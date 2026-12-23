@@ -759,6 +759,7 @@ public class NacosDiscoveryProperties {
 		properties.put(NAMING_LOAD_CACHE_AT_START, namingLoadCacheAtStart);
 
 		enrichNacosDiscoveryProperties(properties);
+		properties.putIfAbsent("project.name", Objects.toString(service, ""));
 		return properties;
 	}
 

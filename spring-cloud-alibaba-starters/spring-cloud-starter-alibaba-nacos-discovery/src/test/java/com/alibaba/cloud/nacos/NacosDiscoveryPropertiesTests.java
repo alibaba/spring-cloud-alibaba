@@ -40,6 +40,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static com.alibaba.cloud.nacos.NacosDiscoveryPropertiesTests.TestConfig;
@@ -63,6 +64,33 @@ class NacosDiscoveryPropertiesTests {
 
 	@Autowired
 	private NacosDiscoveryProperties properties;
+
+	@Test
+	public void usesServiceNameWithoutChangingEnvironment() {
+		MockEnvironment environment = new MockEnvironment();
+		NacosDiscoveryProperties properties = discoveryProperties(environment);
+		properties.setService("orders");
+		assertThat(properties.getNacosProperties().getProperty("project.name"))
+				.isEqualTo("orders");
+		assertThat(environment.getProperty("project.name")).isNull();
+	}
+
+	@Test
+	public void preservesExplicitProjectName() {
+		MockEnvironment environment = new MockEnvironment();
+		NacosDiscoveryProperties properties = discoveryProperties(environment);
+		environment.setProperty("spring.cloud.nacos.discovery.project.name", "consumer");
+		properties.setService("orders");
+		assertThat(properties.getNacosProperties().getProperty("project.name"))
+				.isEqualTo("consumer");
+	}
+
+	@Test
+	public void usesEmptyStringForNullService() {
+		NacosDiscoveryProperties properties = discoveryProperties(new MockEnvironment());
+		properties.setService(null);
+		assertThat(properties.getNacosProperties().getProperty("project.name")).isEmpty();
+	}
 
 	@Test
 	public void testGetServerAddr() {
@@ -169,6 +197,12 @@ class NacosDiscoveryPropertiesTests {
 		}
 
 		assertThat(properties.getIp()).isEqualTo("192.168.1.10");
+	}
+
+	private static NacosDiscoveryProperties discoveryProperties(Environment environment) {
+		NacosDiscoveryProperties properties = new NacosDiscoveryProperties();
+		ReflectionTestUtils.setField(properties, "environment", environment);
+		return properties;
 	}
 
 	private static InetUtils inetUtils(String ipAddress) {
