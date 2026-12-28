@@ -101,16 +101,22 @@ public class RocketMQMessageSource extends AbstractMessageSource<Object>
 			this.consumer.start();
 			// Initialize messageQueuesForTopic immediately
 			messageQueuesForTopic.put(topic, consumer.fetchMessageQueues(topic));
+			this.running = true;
 			instrumentation.markStartedSuccessfully();
 		}
 		catch (MQClientException e) {
 			instrumentation.markStartFailed(e);
 			log.error("DefaultMQPullConsumer startup error: " + e.getMessage(), e);
+			this.running = false;
+			if (this.consumer != null) {
+				this.consumer.shutdown();
+				this.consumer = null;
+			}
+			messageQueuesForTopic.remove(topic);
 		}
 		finally {
 			InstrumentationManager.addHealthInstrumentation(instrumentation);
 		}
-		this.running = this.consumer != null;
 	}
 
 	private @Nullable MessageQueue acquireCurrentMessageQueue(String topic, int queueId,
@@ -133,6 +139,8 @@ public class RocketMQMessageSource extends AbstractMessageSource<Object>
 		if (this.isRunning() && null != consumer) {
 			consumer.unsubscribe(topic);
 			consumer.shutdown();
+			this.consumer = null;
+			messageQueuesForTopic.remove(topic);
 			this.running = false;
 		}
 	}
