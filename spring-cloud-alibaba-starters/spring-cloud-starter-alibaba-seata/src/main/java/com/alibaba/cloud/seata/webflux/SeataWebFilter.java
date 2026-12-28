@@ -34,42 +34,52 @@ public class SeataWebFilter implements WebFilter {
 	private static final Logger log = LoggerFactory.getLogger(SeataWebFilter.class);
 
 	@Override
-	@SuppressWarnings("NullAway")
 	public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-		String xid = RootContext.getXID();
 		String rpcXid = exchange.getRequest().getHeaders().getFirst(RootContext.KEY_XID);
-		if (log.isDebugEnabled()) {
-			log.debug("xid in RootContext {} xid in RpcContext {}", xid, rpcXid);
+		if (rpcXid == null || StringUtils.isBlank(rpcXid)) {
+			return chain.filter(exchange);
 		}
-
-		if (StringUtils.isBlank(xid) && rpcXid != null) {
-			RootContext.bind(rpcXid);
+		return Mono.defer(() -> {
+			String existingXid = RootContext.getXID();
 			if (log.isDebugEnabled()) {
-				log.debug("bind {} to RootContext", rpcXid);
+				log.debug("xid in RootContext {} xid in RpcContext {}", existingXid,
+						rpcXid);
+			}
+			boolean bound = false;
+			if (StringUtils.isBlank(existingXid)) {
+				RootContext.bind(rpcXid);
+				bound = true;
+				if (log.isDebugEnabled()) {
+					log.debug("bind {} to RootContext", rpcXid);
+				}
+			}
+			try {
+				return chain.filter(exchange)
+						.contextWrite(context -> context.put(RootContext.KEY_XID, rpcXid));
+			}
+			finally {
+				if (bound) {
+					unbind(rpcXid);
+				}
+			}
+		});
+	}
+
+	private void unbind(String expectedXid) {
+		if (StringUtils.isBlank(RootContext.getXID())) {
+			return;
+		}
+		String unbindXid = RootContext.unbind();
+		if (log.isDebugEnabled()) {
+			log.debug("unbind {} from RootContext", unbindXid);
+		}
+		if (!expectedXid.equalsIgnoreCase(unbindXid)) {
+			log.warn("xid in change during RPC from {} to {}", expectedXid, unbindXid);
+			if (unbindXid != null) {
+				RootContext.bind(unbindXid);
+				log.warn("bind {} back to RootContext", unbindXid);
 			}
 		}
-
-		return chain.filter(exchange)
-				.doFinally(sig -> {
-					if (StringUtils.isNotBlank(RootContext.getXID())) {
-						String headerXid = exchange.getRequest().getHeaders().getFirst(RootContext.KEY_XID);
-
-						if (StringUtils.isEmpty(headerXid)) {
-							return;
-						}
-
-						String unbindXid = RootContext.unbind();
-						if (log.isDebugEnabled()) {
-							log.debug("unbind {} from RootContext", unbindXid);
-						}
-						if (!headerXid.equalsIgnoreCase(unbindXid)) {
-							log.warn("xid in change during RPC from {} to {}", headerXid, unbindXid);
-							if (unbindXid != null) {
-								RootContext.bind(unbindXid);
-								log.warn("bind {} back to RootContext", unbindXid);
-							}
-						}
-					}
-				});
 	}
+
 }
