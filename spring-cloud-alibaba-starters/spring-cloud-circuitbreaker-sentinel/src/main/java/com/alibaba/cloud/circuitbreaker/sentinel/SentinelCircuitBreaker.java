@@ -16,11 +16,8 @@
 
 package com.alibaba.cloud.circuitbreaker.sentinel;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -30,7 +27,6 @@ import com.alibaba.csp.sentinel.SphU;
 import com.alibaba.csp.sentinel.Tracer;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRule;
-import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRuleManager;
 
 import org.springframework.cloud.client.circuitbreaker.CircuitBreaker;
 import org.springframework.util.Assert;
@@ -68,17 +64,7 @@ public class SentinelCircuitBreaker implements CircuitBreaker {
 	}
 
 	private void applyToSentinelRuleManager() {
-		if (this.rules == null || this.rules.isEmpty()) {
-			return;
-		}
-		Set<DegradeRule> ruleSet = new HashSet<>(DegradeRuleManager.getRules());
-		for (DegradeRule rule : this.rules) {
-			if (rule == null) {
-				continue;
-			}
-			ruleSet.add(DegradeRuleUtils.copyForResource(rule, resourceName));
-		}
-		DegradeRuleManager.loadRules(new ArrayList<>(ruleSet));
+		DegradeRuleUtils.applyRules(resourceName, this.rules);
 	}
 
 	@Override
