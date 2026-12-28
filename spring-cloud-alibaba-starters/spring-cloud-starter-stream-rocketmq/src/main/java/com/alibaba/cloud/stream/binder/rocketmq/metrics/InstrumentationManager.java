@@ -17,7 +17,7 @@
 package com.alibaba.cloud.stream.binder.rocketmq.metrics;
 
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 /**
@@ -29,7 +29,7 @@ public final class InstrumentationManager {
 	private InstrumentationManager() {
 	}
 
-	private static final Map<Integer, Instrumentation> HEALTH_INSTRUMENTATIONS = new HashMap<>();
+	private static final Map<Instrumentation, Instrumentation> HEALTH_INSTRUMENTATIONS = new ConcurrentHashMap<>();
 
 	public static Collection<Instrumentation> getHealthInstrumentations() {
 		return HEALTH_INSTRUMENTATIONS.values();
@@ -37,14 +37,14 @@ public final class InstrumentationManager {
 
 	public static void addHealthInstrumentation(Instrumentation instrumentation) {
 		if (null != instrumentation) {
-			HEALTH_INSTRUMENTATIONS.computeIfPresent(instrumentation.hashCode(),
-					(k, v) -> {
+			Instrumentation existing = HEALTH_INSTRUMENTATIONS.putIfAbsent(instrumentation, instrumentation);
+					if (existing != null) {
 						if (instrumentation.getActuator() != null) {
 							instrumentation.getActuator().stop();
 						}
 						throw new IllegalArgumentException(
 								"The current actuator exists, please confirm if there is a repeat operation!!!");
-					});
+					}
 		}
 
 	}
