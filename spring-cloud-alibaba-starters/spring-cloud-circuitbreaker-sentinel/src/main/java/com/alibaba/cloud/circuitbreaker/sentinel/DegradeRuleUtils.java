@@ -16,7 +16,13 @@
 
 package com.alibaba.cloud.circuitbreaker.sentinel;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRule;
+import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRuleManager;
 
 /**
  * Utilities for Sentinel rules.
@@ -25,7 +31,25 @@ import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRule;
  */
 final class DegradeRuleUtils {
 
+	private static final Object RULE_MANAGER_LOCK = new Object();
+
 	private DegradeRuleUtils() {
+	}
+
+	static void applyRules(String resourceName, List<DegradeRule> rules) {
+		if (rules == null || rules.isEmpty()) {
+			return;
+		}
+		synchronized (RULE_MANAGER_LOCK) {
+			Set<DegradeRule> ruleSet = new HashSet<>(DegradeRuleManager.getRules());
+			for (DegradeRule rule : rules) {
+				if (rule == null) {
+					continue;
+				}
+				ruleSet.add(copyForResource(rule, resourceName));
+			}
+			DegradeRuleManager.loadRules(new ArrayList<>(ruleSet));
+		}
 	}
 
 	static DegradeRule copyForResource(DegradeRule source, String resourceName) {

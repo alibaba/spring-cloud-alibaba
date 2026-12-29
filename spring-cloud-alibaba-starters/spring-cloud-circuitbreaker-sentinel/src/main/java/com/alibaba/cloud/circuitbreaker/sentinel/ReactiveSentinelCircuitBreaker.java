@@ -16,18 +16,14 @@
 
 package com.alibaba.cloud.circuitbreaker.sentinel;
 
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 
 import com.alibaba.csp.sentinel.EntryType;
 import com.alibaba.csp.sentinel.adapter.reactor.EntryConfig;
 import com.alibaba.csp.sentinel.adapter.reactor.SentinelReactorTransformer;
 import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRule;
-import com.alibaba.csp.sentinel.slots.block.degrade.DegradeRuleManager;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -67,17 +63,7 @@ public class ReactiveSentinelCircuitBreaker implements ReactiveCircuitBreaker {
 	}
 
 	private void applyToSentinelRuleManager() {
-		if (this.rules == null || this.rules.isEmpty()) {
-			return;
-		}
-		Set<DegradeRule> ruleSet = new HashSet<>(DegradeRuleManager.getRules());
-		for (DegradeRule rule : this.rules) {
-			if (rule == null) {
-				continue;
-			}
-			ruleSet.add(DegradeRuleUtils.copyForResource(rule, resourceName));
-		}
-		DegradeRuleManager.loadRules(new ArrayList<>(ruleSet));
+		DegradeRuleUtils.applyRules(resourceName, this.rules);
 	}
 
 	@Override
