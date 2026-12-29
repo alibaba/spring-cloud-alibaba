@@ -67,4 +67,4 @@ final class DegradeRuleUtils {
 		return copy;
 	}
 
-}Lic
+}
