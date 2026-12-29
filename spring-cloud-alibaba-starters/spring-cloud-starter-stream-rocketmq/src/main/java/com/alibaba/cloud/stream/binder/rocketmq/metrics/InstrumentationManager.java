@@ -17,8 +17,8 @@
 package com.alibaba.cloud.stream.binder.rocketmq.metrics;
 
 import java.util.Collection;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @author Timur Valiev
