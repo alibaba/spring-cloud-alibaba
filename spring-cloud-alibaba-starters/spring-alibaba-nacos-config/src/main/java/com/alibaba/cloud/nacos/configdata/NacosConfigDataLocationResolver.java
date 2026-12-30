@@ -88,6 +88,11 @@ public class NacosConfigDataLocationResolver
 			nacosConfigProperties = context.getBootstrapContext()
 					.get(NacosConfigDataLoadProperties.class);
 		}
+		else if (context.getBootstrapContext().isRegistered(NacosConfigProperties.class)) {
+			// Reuse the instance registered by resolveProfileSpecific so Spring Boot
+			// recognizes repeated imports as the same resource.
+			nacosConfigProperties = context.getBootstrapContext().get(NacosConfigProperties.class);
+		}
 		else {
 			String nacosPrefix = NacosPropertiesPrefixer.getPrefix(context.getBinder());
 
