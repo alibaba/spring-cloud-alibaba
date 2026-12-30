@@ -16,6 +16,10 @@
 
 package com.alibaba.cloud.nacos.configdata;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+
 import com.alibaba.cloud.nacos.NacosConfigManager;
 import com.alibaba.cloud.nacos.NacosConfigProperties;
 import com.alibaba.cloud.nacos.client.NacosPropertySource;
@@ -23,10 +27,14 @@ import com.alibaba.cloud.nacos.configdata.NacosConfigDataResource.NacosItemConfi
 import com.alibaba.cloud.nacos.refresh.NacosSnapshotConfigManager;
 import com.alibaba.nacos.api.config.ConfigService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.boot.bootstrap.BootstrapRegistry;
 import org.springframework.boot.bootstrap.DefaultBootstrapContext;
 import org.springframework.boot.context.config.ConfigData;
+import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
 import org.springframework.boot.context.config.ConfigDataException;
 import org.springframework.boot.context.config.ConfigDataLoaderContext;
 import org.springframework.boot.context.config.ConfigDataResourceNotFoundException;
@@ -117,6 +125,28 @@ class NacosConfigDataLoaderTest {
 			.hasMessageContaining("Failed to parse")
 			.hasMessageContaining("test.yaml")
 			.hasCauseInstanceOf(Exception.class);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "?preference=REMOTE" })
+	void duplicateImportsKeepTheHigherPriorityImport(String options, @TempDir Path directory) throws Exception {
+		String location = "spring.config.import=optional:nacos:duplicate.yml" + options + "\n";
+		Path first = Files.writeString(directory.resolve("first.properties"), location);
+		Path second = Files.writeString(directory.resolve("second.properties"), location + "pmod.test.key=local\n");
+		MockEnvironment environment = new MockEnvironment().withProperty("spring.config.location",
+				first.toUri() + "," + second.toUri());
+
+		ConfigService service = mock(ConfigService.class);
+		when(service.getConfig("duplicate.yml", "DEFAULT_GROUP", 3000L)).thenReturn("pmod.test.key: remote");
+		NacosConfigManager manager = mock(NacosConfigManager.class);
+		when(manager.getConfigService()).thenReturn(service);
+		DefaultBootstrapContext bootstrapContext = new DefaultBootstrapContext();
+		bootstrapContext.register(NacosConfigManager.class, BootstrapRegistry.InstanceSupplier.of(manager));
+
+		ConfigDataEnvironmentPostProcessor.applyTo(environment, null, bootstrapContext, Collections.emptyList());
+
+		assertThat(environment.getProperty("pmod.test.key")).isEqualTo("remote");
+		verify(service).getConfig("duplicate.yml", "DEFAULT_GROUP", 3000L);
 	}
 
 	private ConfigData load(ConfigService configService) {
